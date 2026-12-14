@@ -5,7 +5,7 @@ from monai.transforms import (
     RandFlipd, RandRotate90d, RandAffined, RandGaussianNoised,
     RandGaussianSmoothd, RandScaleIntensityd, RandShiftIntensityd,
     NormalizeIntensityd, EnsureChannelFirstd, EnsureTyped,
-    ConvertToMultiChannelBasedOnBratsClassesd, SpatialPadd,
+    ConvertToMultiChannelBasedOnBratsClassesd, SpatialPadd, Lambdad,
 )
 
 from configs.config import cfg
@@ -13,11 +13,19 @@ from configs.config import cfg
 KEYS_IMG = cfg.MODALITIES
 
 
+def _tc_wt_et_to_wt_tc_et(seg):
+    """MONAI's ConvertToMultiChannelBasedOnBratsClasses outputs channels in
+    the order [TC, WT, ET]. The rest of this project (config, metrics,
+    plots) uses [WT, TC, ET], so swap the first two channels."""
+    return seg[[1, 0, 2]]
+
+
 def build_train_transforms():
     return Compose([
         LoadImaged(keys=KEYS_IMG + ["seg"]),
         EnsureChannelFirstd(keys=KEYS_IMG + ["seg"]),
         ConvertToMultiChannelBasedOnBratsClassesd(keys="seg"),
+        Lambdad(keys="seg", func=_tc_wt_et_to_wt_tc_et),
         Orientationd(keys=KEYS_IMG + ["seg"], axcodes="RAS"),
         Spacingd(keys=KEYS_IMG + ["seg"], pixdim=cfg.PIXDIM,
                  mode=("bilinear",) * 4 + ("nearest",)),
@@ -43,6 +51,7 @@ def build_val_transforms():
         LoadImaged(keys=KEYS_IMG + ["seg"]),
         EnsureChannelFirstd(keys=KEYS_IMG + ["seg"]),
         ConvertToMultiChannelBasedOnBratsClassesd(keys="seg"),
+        Lambdad(keys="seg", func=_tc_wt_et_to_wt_tc_et),
         Orientationd(keys=KEYS_IMG + ["seg"], axcodes="RAS"),
         Spacingd(keys=KEYS_IMG + ["seg"], pixdim=cfg.PIXDIM,
                  mode=("bilinear",) * 4 + ("nearest",)),

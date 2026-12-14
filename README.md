@@ -55,13 +55,20 @@ To change hyperparameters, edit `configs/config.py`.
 
 ## Results
 
-| Region | Dice | IoU | Sensitivity | Specificity |
-|--------|------|-----|-------------|-------------|
-| WT     | ~0.86 | ~0.78 | ~0.86 | ~0.99 |
-| TC     | ~0.90 | ~0.85 | ~0.92 | ~0.99 |
-| ET     | ~0.74 | ~0.64 | ~0.77 | ~0.99 |
+Single training run: 50 epochs on a Tesla T4 (about 7.3 h), 313 training / 55 validation cases (`VAL_SPLIT=0.15`, seed 42), best checkpoint at epoch 44. Metrics are on the 55 validation cases, from [`notebooks/brats_swin_unetr.ipynb`](notebooks/brats_swin_unetr.ipynb):
 
-Results vary based on train/val split and number of epochs. The numbers above are approximate targets consistent with published Swin UNETR performance on BraTS 2020.
+| Region | Dice (mean ± std) | IoU | Sensitivity | Specificity |
+|--------|------|-----|-------------|-------------|
+| WT | 0.917 ± 0.054 | 0.851 | 0.922 | 0.998 |
+| TC | 0.864 ± 0.153 | 0.785 | 0.869 | 0.999 |
+| ET | 0.738 ± 0.261 | 0.635 | 0.770 | 0.999 |
+| **Mean Dice** | **0.840** | | | |
+
+Notes:
+
+- **Region labels corrected.** MONAI's `ConvertToMultiChannelBasedOnBratsClasses` outputs channels as `[TC, WT, ET]`, while this code named them `[WT, TC, ET]`. The notebook run therefore printed the WT and TC rows swapped. The table above shows them under the correct names, and `src/transforms.py` now reorders the channels so future runs are labelled correctly.
+- The checkpoint was selected on the same validation split that is reported, and there is no separate test set, so these numbers are slightly optimistic.
+- ET has the highest variance (± 0.261). Cases with very small or absent enhancing tumour dominate the low end.
 
 ## Project Structure
 
@@ -87,3 +94,12 @@ Results vary based on train/val split and number of epochs. The numbers above ar
 - Requires a GPU with at least 16GB VRAM for batch_size=1 with ROI (96,96,96)
 - On a T4 (16GB), CACHE_RATE=0.25 and NUM_WORKERS=2 are stable
 
+## Limitations
+
+- One run, one split. Cross-validation or a held-out test set would give a more reliable estimate.
+- MC-Dropout with `DROPOUT=0.1` produced almost no spread (max voxel-wise uncertainty 0.037), so the uncertainty maps are not yet informative. A higher dropout rate or test-time augmentation would be the next thing to try.
+- Training takes about 7 hours on a T4; there is no inference script for new cases yet.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
